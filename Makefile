@@ -39,8 +39,12 @@ help:
 	@echo "    make container-gx-arm64"
 	@echo "      - Builds the container image for arm64, with a docker-loadable archive."
 	@echo "        Other MACHINES_CONTAINER_GX: container-gx-armv7, container-gx-amd64"
+	@echo "    make container-gx-arm64-large"
+	@echo "      - Builds the large variant of the same"
 	@echo "    make container-gx"
 	@echo "      - Builds all of MACHINES_CONTAINER_GX."
+	@echo "    make container-gx-large"
+	@echo "      - Builds the large variant of all of MACHINES_CONTAINER_GX."
 	@echo
 	@echo "  Building (bootable) images is also supported, but it depends on the machine"
 	@echo "    make beaglebone-venus-image"
@@ -53,7 +57,7 @@ help:
 	@echo "      - Builds everything for a given machine. This includes the image / optional packages"
 	@echo "        etc. Hence this make take some time (building java, nodejs etc). I doesn't build a sdk"
 	@echo "    make machines"
-	@echo "      - like above, but for all MACHINES"
+	@echo "      - like above, but for all MACHINES, plus both images of MACHINES_CONTAINER_GX"
 	@echo
 	@echo "  Software development kits"
 	@echo "    make sdks"
@@ -186,7 +190,16 @@ $(MACHINES_CONTAINER_GX): build/conf/bblayers.conf
 	export MACHINE=$@ && . ./sources/openembedded-core/oe-init-build-env build sources/bitbake && bitbake container-gx-image
 	./container_loadable.sh $@
 
+$(addsuffix -large,$(MACHINES_CONTAINER_GX)): %-large: build/conf/bblayers.conf
+	@export BB_ENV_PASSTHROUGH_ADDITIONS="${PASSTHROUGH}" && \
+	export MACHINE=$* && . ./sources/openembedded-core/oe-init-build-env build sources/bitbake && \
+	bitbake container-gx-image-large && \
+	bitbake package-index
+	./container_loadable.sh $* large
+
 container-gx: $(MACHINES_CONTAINER_GX)
+container-gx-large: $(addsuffix -large,$(MACHINES_CONTAINER_GX))
+.PHONY: $(MACHINES_CONTAINER_GX) $(addsuffix -large,$(MACHINES_CONTAINER_GX)) container-gx-large
 
 # complete machine specific build / no sdk
 %-machine: build/conf/bblayers.conf
