@@ -20,7 +20,8 @@ function release ()
 {
 	from="$D$1"
 	to="$D$2"
-	exclude=""
+	# a feed.json describes the feed, and is not part of a build
+	exclude="--exclude=feed.json"
 	# Set this to only release large images. Note: it will rsync all packages.
 	# exclude="--include=images/* --include='images/*/venus-swu-*large-*' --include='images/*/venus-image-*large-*' --exclude=images/*/*"
 	args="-v"
