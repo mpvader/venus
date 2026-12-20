@@ -7,19 +7,31 @@ BUILD_FEEDS=builder@build-feeds.victronenergy.com:/mnt/data/www/html/build-feeds
 REMOTE=victron_www@updates-origin.victronenergy.com
 D=/var/www/victron_www/feeds/venus
 
-if [ $# -ne 2 ] && [ $# -ne 4 ] && [ $# -ne 5 ]; then
+usage() {
 	echo "Usage: $0 <branch> <name> [<title> <description> [<link>]]"
+	echo "       $0 -j <name> <title> <description> [<link>]"
 	echo "Publishes the build of <branch> on build-feeds as feeds/venus/beta-<name>."
 	echo "The title, description and link go into its feed.json, which the GX"
-	echo "shows; only needed the first time, or to change them."
+	echo "shows; only needed the first time, or to change them. With -j, only"
+	echo "the feed.json is written."
 	exit 1
+}
+
+if [ "$1" = "-j" ]; then
+	branch=
+	shift
+	[ $# -eq 3 ] || [ $# -eq 4 ] || usage
+	[ -n "$2" ] || usage
+else
+	branch=$1
+	shift
+	[ $# -eq 1 ] || [ $# -eq 3 ] || [ $# -eq 4 ] || usage
 fi
 
-branch=$1
-name=$2
-title=$3
-description=$4
-link=$5
+name=$1
+title=$2
+description=$3
+link=$4
 to=$D/beta-$name
 copy=deploy/extra-beta/$name
 
@@ -36,18 +48,21 @@ fi
 
 set -e
 
-mkdir -p "$copy"
-rsync -v -rlt --delete "$BUILD_FEEDS/$branch/" "$copy/"
+if [ -n "$branch" ]; then
+	mkdir -p "$copy"
+	rsync -v -rlt --delete "$BUILD_FEEDS/$branch/" "$copy/"
 
-# As in do-release.sh: first the files, then the symlinks to them, and in the
-# end delete the old files. The feed.json is not part of the build: keep it.
-ssh $REMOTE "mkdir -p $to"
-rsync -v -rpt --no-links "$copy/" "$REMOTE:$to/"
-rsync -v -rptl "$copy/" "$REMOTE:$to/"
-rsync -v -rptl --delete --exclude=feed.json "$copy/" "$REMOTE:$to/"
+	# As in do-release.sh: first the files, then the symlinks to them, and
+	# in the end delete the old files. The feed.json is not part of the
+	# build: keep it.
+	ssh $REMOTE "mkdir -p $to"
+	rsync -v -rpt --no-links "$copy/" "$REMOTE:$to/"
+	rsync -v -rptl "$copy/" "$REMOTE:$to/"
+	rsync -v -rptl --delete --exclude=feed.json "$copy/" "$REMOTE:$to/"
+fi
 
 if [ -n "$title" ]; then
 	jq -n --arg name "$title" --arg description "$description" --arg link "$link" \
 		'{$name, $description} + if $link == "" then {} else {$link} end' |
-		ssh $REMOTE "cat > $to/feed.json"
+		ssh $REMOTE "mkdir -p $to && cat > $to/feed.json"
 fi

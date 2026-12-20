@@ -10,9 +10,10 @@
 
 stages:
   - build
+  - publish
 
 variables:
-  # These three are shown as dropdowns when starting a pipeline in GitLab.
+  # These are shown in the form when starting a pipeline in GitLab.
   # SSTATE and PUSH_TO_TESTING are used by build-full only.
   SSTATE:
     description: |
@@ -45,6 +46,33 @@ variables:
     options:
       - "yes"
       - "no"
+
+  # For a branch: publish its build as an extra beta feed, see
+  # do-publish-extra-beta.sh.
+  BETA_FEED:
+    description: |
+      Branches only. To publish the build as an extra beta feed: its name,
+      such as **xmas** for feeds/venus/beta-xmas. After the build, start
+      the manual job publish-extra-beta. Empty: no beta feed.
+    value: ""
+  BETA_TITLE:
+    description: The feed's title, shown on the GX. Needed the first time.
+    value: ""
+  BETA_DESCRIPTION:
+    description: The feed's description, shown on the GX.
+    value: ""
+  BETA_LINK:
+    description: Optional, a link such as to the Community post about the feed.
+    value: ""
+  BETA_FEED_JSON_ONLY:
+    description: |
+      - **no** (default): build.
+      - **yes**: don't build; only change the title, description and link
+        of the beta feed BETA_FEED.
+    value: "no"
+    options:
+      - "no"
+      - "yes"
 
   SHARED_DIR: /mnt/persistent/venus_ci_shared
 
@@ -108,8 +136,33 @@ build-branch:
   tags:
     - vic-alm-build-p02
     - venus
-  except:
-    - tags
-    - master
-    - /^b[3-9]\.[0-9]+$/
+  rules:
+    - if: $CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "master" || $CI_COMMIT_BRANCH =~ /^b[3-9]\.[0-9]+$/
+      when: never
+    - if: $BETA_FEED_JSON_ONLY == "yes"
+      when: never
+    - when: on_success
+
+publish-extra-beta:
+  script:
+    - ./do-publish-extra-beta.sh "$CI_COMMIT_REF_NAME" "$BETA_FEED" "$BETA_TITLE" "$BETA_DESCRIPTION" "$BETA_LINK"
+  stage: publish
+  needs:
+    - build-branch
+  tags:
+    - vic-alm-build-p02
+    - venus
+  rules:
+    - if: $BETA_FEED && $BETA_FEED_JSON_ONLY != "yes"
+      when: manual
+
+update-extra-beta-feed-json:
+  script:
+    - ./do-publish-extra-beta.sh -j "$BETA_FEED" "$BETA_TITLE" "$BETA_DESCRIPTION" "$BETA_LINK"
+  stage: publish
+  tags:
+    - vic-alm-build-p02
+    - venus
+  rules:
+    - if: $BETA_FEED && $BETA_FEED_JSON_ONLY == "yes"
 
