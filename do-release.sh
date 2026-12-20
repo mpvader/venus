@@ -46,6 +46,20 @@ function release ()
 	call "rsync $args $exclude -rpt --delete $from/ $to"
 }
 
+# Keep the beta that is in candidate as the beta feed beta-previous, so
+# people can go back. Hard links: files that didn't change take no space.
+# The folder is never removed: to a GX, a beta feed that disappears has
+# closed.
+function keep_previous_beta ()
+{
+	from="${D}candidate"
+	to="${D}beta-previous"
+
+	call "mkdir -p $to && rsync -rptl --delete --exclude=feed.json --link-dest=$from/ $from/ $to/"
+	echo '{"name": "Previous beta", "description": "The beta before the current one. Moves on with each new beta."}' |
+		call "cat > $to/feed.json"
+}
+
 case $1 in
 	release )
 		echo "Candidate -> Release"
@@ -57,6 +71,7 @@ case $1 in
 		;;
 	candidate )
 		echo "Testing -> Candidate"
+		keep_previous_beta
 		release testing candidate
 		;;
 	testing )
@@ -71,6 +86,7 @@ case $1 in
 	skip-testing )
 		echo "Develop -> Candidate (skips testing!)"
 		read -n1 -r -p "Press any key to continue... Or CTRL-C to abort"
+		keep_previous_beta
 		release develop candidate
 		;;
 	*)
