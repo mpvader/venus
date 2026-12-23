@@ -64,11 +64,20 @@ variables:
   BETA_LINK:
     description: Optional, a link such as to the Community post about the feed.
     value: ""
+  BETA_HIDDEN:
+    description: |
+      Saved with the BETA_TITLE, so choose it again with each new title:
+      - **no** (default): every GX on Beta release lists the feed.
+      - **yes**: a GX lists the feed only after the user typed in its name.
+    value: "no"
+    options:
+      - "no"
+      - "yes"
   BETA_FEED_JSON_ONLY:
     description: |
       - **no** (default): build.
-      - **yes**: don't build; only change the title, description and link
-        of the beta feed BETA_FEED.
+      - **yes**: don't build; only change the title, description, link and
+        hidden setting of the beta feed BETA_FEED.
     value: "no"
     options:
       - "no"
@@ -145,7 +154,7 @@ build-branch:
 
 publish-extra-beta:
   script:
-    - ./do-publish-extra-beta.sh "$CI_COMMIT_REF_NAME" "$BETA_FEED" "$BETA_TITLE" "$BETA_DESCRIPTION" "$BETA_LINK"
+    - ./do-publish-extra-beta.sh $([ "$BETA_HIDDEN" = yes ] && echo -H) "$CI_COMMIT_REF_NAME" "$BETA_FEED" "$BETA_TITLE" "$BETA_DESCRIPTION" "$BETA_LINK"
   stage: publish
   needs:
     - build-branch
@@ -158,7 +167,7 @@ publish-extra-beta:
 
 update-extra-beta-feed-json:
   script:
-    - ./do-publish-extra-beta.sh -j "$BETA_FEED" "$BETA_TITLE" "$BETA_DESCRIPTION" "$BETA_LINK"
+    - ./do-publish-extra-beta.sh $([ "$BETA_HIDDEN" = yes ] && echo -H) -j "$BETA_FEED" "$BETA_TITLE" "$BETA_DESCRIPTION" "$BETA_LINK"
   stage: publish
   tags:
     - vic-alm-build-p02
